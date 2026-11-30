@@ -666,7 +666,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       </div>
       <div id="arc-stats" style="margin-bottom:12px"></div>
       <div class="tw"><table id="arc-table">
-        <thead><tr><th>#</th><th>Lot / Slab</th><th>Material</th><th>Dimensions</th><th>Location</th><th>Sold To</th><th>Created</th><th>Archived</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Lot / Slab</th><th>Material</th><th>Sqft</th><th>Location</th><th>Sold To</th><th>Sold On</th><th>Value</th><th></th></tr></thead>
         <tbody id="arc-body"><tr><td colspan="9" style="text-align:center;color:var(--t2);padding:24px">Use the filters above and click Search</td></tr></tbody>
       </table></div>
     </div>
@@ -1269,6 +1269,15 @@ async function init(){
       fetch(SB+'/rest/v1/settings',{headers:H}).then(function(r){return r.json();}).catch(function(){return[];})
     ]);
     slabs=sd||[];invoices=id||[];transfers=td||[];
+    // Migrate any sold slabs that are not yet archived (one-time, silent)
+    var toArchive=slabs.filter(function(s){return s.status==='sold'&&!s.archived;});
+    if(toArchive.length){
+      try{
+        var now=new Date().toISOString();
+        await fetch(SB+'/rest/v1/slabs?status=eq.sold&archived=neq.true',{method:'PATCH',headers:H,body:JSON.stringify({archived:true,archived_at:now})});
+        slabs.forEach(function(s){if(s.status==='sold'&&!s.archived){s.archived=true;s.archived_at=now;}});
+      }catch(ex){console.warn('Archive migration:',ex);}
+    }
     proformas=pfd||[];packingLists=pld||[];
     if(set&&Array.isArray(set)){
       set.forEach(function(s){
@@ -1534,7 +1543,7 @@ function filteredSlabs(){
     st=document.getElementById('fs').value,
     fc=document.getElementById('fc')?document.getElementById('fc').value:'';
   return slabs.filter(function(s){
-    if(s.archived&&!showSold)return false;
+    if((s.archived||s.status==='sold')&&!showSold)return false;
     var txt=[s.lot,s.num,s.material,s.type,s.location,s.obs,s.sold_to].join(' ').toLowerCase();
     var contOk = !fc || s.container_id===fc;
     return(!q||txt.includes(q))&&(!mat||s.material===mat)&&(!loc||s.location===loc)&&(!st||s.status===st)&&contOk;
@@ -2208,16 +2217,17 @@ async function saveInv(){if(READONLY)return;
     for(var i=0;i<removedIds.length;i++){
       var s=slabs.find(function(x){return x.id===removedIds[i];});
       if(!s)continue;
-      s.status='available';s.sold_to=null;s.location=null;s.archived=false;
-      await sbU('slabs',s.id,{status:'available',sold_to:null,location:null,archived:false});
+      s.status='available';s.sold_to=null;s.location=null;s.archived=false;s.archived_at=null;
+      await sbU('slabs',s.id,{status:'available',sold_to:null,location:null,archived:false,archived_at:null});
     }
 
     // Mark current slabs as sold + archive (they disappear from main inventory)
+    var soldAt=new Date().toISOString();
     for(var i=0;i<selIds.length;i++){
       var s=slabs.find(function(x){return x.id===selIds[i];});
       if(!s)continue;
-      s.status='sold';s.sold_to=client;s.location=client;s.archived=true;
-      await sbU('slabs',s.id,{status:'sold',sold_to:client,location:client,archived:true});
+      s.status='sold';s.sold_to=client;s.location=client;s.archived=true;s.archived_at=soldAt;
+      await sbU('slabs',s.id,{status:'sold',sold_to:client,location:client,archived:true,archived_at:soldAt});
     }
 
     if(removedIds.length){
@@ -7688,12 +7698,12 @@ async function renderArchive(){
   if(lot)q+='&lot=ilike.*'+encodeURIComponent(lot)+'*';
   if(mat)q+='&material=ilike.*'+encodeURIComponent(mat)+'*';
   if(client)q+='&sold_to=ilike.*'+encodeURIComponent(client)+'*';
-  if(from)q+='&created_at=gte.'+from;
-  if(to)q+='&created_at=lte.'+to+'T23:59:59';
+  if(from)q+='&archived_at=gte.'+from;
+  if(to)q+='&archived_at=lte.'+to+'T23:59:59';
 
   try{
-    var cols='id,lot,num,material,type,width,height,location,sold_to,status,created_at,price_per_sqft';
-    var r=await fetch(SB+'/rest/v1/slabs?select='+cols+q+'&order=created_at.desc&limit=500',{headers:H});
+    var cols='id,lot,num,material,type,width,height,location,sold_to,status,created_at,archived_at,price_per_sqft';
+    var r=await fetch(SB+'/rest/v1/slabs?select='+cols+q+'&order=archived_at.desc&limit=500',{headers:H});
     if(!r.ok)throw new Error(await r.text());
     var rows=await r.json();
 
@@ -7707,7 +7717,7 @@ async function renderArchive(){
     tbody.innerHTML=rows.map(function(s){
       var sf=(s.width&&s.height)?+((s.width*s.height)/144).toFixed(1):0;
       var val=sf&&s.price_per_sqft?'$'+(sf*s.price_per_sqft).toFixed(2):'—';
-      var dt=s.created_at?new Date(s.created_at).toLocaleDateString('en-US'):'—';
+      var soldDt=s.archived_at?new Date(s.archived_at).toLocaleDateString('en-US'):(s.created_at?new Date(s.created_at).toLocaleDateString('en-US'):'—');
       return '<tr>'+
         '<td style="font-weight:600">#'+s.num+'</td>'+
         '<td>'+s.lot+'</td>'+
@@ -7715,7 +7725,7 @@ async function renderArchive(){
         '<td>'+(sf?sf+' sqft':'—')+'</td>'+
         '<td>'+(s.location||'—')+'</td>'+
         '<td>'+(s.sold_to||'—')+'</td>'+
-        '<td>'+dt+'</td>'+
+        '<td>'+soldDt+'</td>'+
         '<td>'+val+'</td>'+
         '<td><button class="btn" onclick="unarchiveSlab(\''+s.id+'\')" style="font-size:11px;padding:3px 8px;border-color:#2a6049;color:#2a6049" title="Restore to main inventory">↩ Restore</button></td>'+
       '</tr>';
@@ -7752,10 +7762,11 @@ async function archiveSoldSlabs(){
   if(!confirm('Archive '+soldCount+' sold slab'+(soldCount!==1?'s':'')+' now?\n\nThey will be hidden from the main system but can be found in the Archive tab.'))return;
   try{
     sync('spin','Archiving...');
-    var r=await fetch(SB+'/rest/v1/slabs?status=eq.sold&archived=neq.true',{method:'PATCH',headers:H,body:JSON.stringify({archived:true})});
+    var now=new Date().toISOString();
+    var r=await fetch(SB+'/rest/v1/slabs?status=eq.sold&archived=neq.true',{method:'PATCH',headers:H,body:JSON.stringify({archived:true,archived_at:now})});
     if(!r.ok)throw new Error(await r.text());
     sync('ok',soldCount+' slabs archived');
-    slabs.forEach(function(s){if(s.status==='sold')s.archived=true;});
+    slabs.forEach(function(s){if(s.status==='sold'&&!s.archived){s.archived=true;s.archived_at=now;}});
     renderTable();renderStats();rebuildSels();
     alert('Done! '+soldCount+' sold slabs were archived.\nTo view or restore them, go to the 🗄 Archive tab.');
   }catch(e){sync('err','Error: '+e.message);}
