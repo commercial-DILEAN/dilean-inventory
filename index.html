@@ -262,8 +262,10 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <select id="vis-status-filter" onchange="visStatusFilter=this.value;renderVis().catch(function(e){console.error(e);})" style="font-size:12px;padding:5px 10px;border:1px solid var(--br1);border-radius:6px;background:var(--b2);color:var(--t1)">
             <option value="all">All slabs</option>
+            <option value="available">Available only</option>
             <option value="consigned">Consigned only</option>
-            <option value="consigned+sold">Consigned + sold</option>
+            <option value="consigned+sold">Consigned + Sold</option>
+            <option value="sold">Sold only</option>
           </select>
           <button class="btn p" onclick="printVisualReport()" id="btn-print-visual" style="display:none">🖨 Print visual</button>
         </div>
@@ -1704,8 +1706,10 @@ async function renderVis(){
   var sv2=document.getElementById('sv');
   if(!selLoc){sv2.innerHTML='<div class="empty">Select a location above.</div>';return;}
   var ls=slabs.filter(function(s){
+    if(visStatusFilter==='available') return s.location===selLoc&&s.status==='available';
     if(visStatusFilter==='consigned') return s.location===selLoc&&s.status==='consigned';
     if(visStatusFilter==='consigned+sold') return (s.location===selLoc&&s.status==='consigned')||(s.sold_to===selLoc&&s.status==='sold');
+    if(visStatusFilter==='sold') return s.sold_to===selLoc&&s.status==='sold';
     return s.location===selLoc||(s.sold_to===selLoc&&s.status==='sold');
   });
   if(!ls.length){sv2.innerHTML='<div class="empty">No slabs match this filter.</div>';return;}
@@ -2656,11 +2660,13 @@ function printVisualReport(){
   if(!selLoc)return;
   var now = new Date();
   var ls = slabs.filter(function(s){
+    if(visStatusFilter==='available') return s.location===selLoc&&s.status==='available';
     if(visStatusFilter==='consigned') return s.location===selLoc&&s.status==='consigned';
     if(visStatusFilter==='consigned+sold') return (s.location===selLoc&&s.status==='consigned')||(s.sold_to===selLoc&&s.status==='sold');
+    if(visStatusFilter==='sold') return s.sold_to===selLoc&&s.status==='sold';
     return s.location===selLoc||(s.sold_to===selLoc&&s.status==='sold');
   });
-  var filterLabel=visStatusFilter==='consigned'?'Consigned':visStatusFilter==='consigned+sold'?'Consigned + Sold':'All';
+  var filterLabel=visStatusFilter==='available'?'Available':visStatusFilter==='consigned'?'Consigned':visStatusFilter==='consigned+sold'?'Consigned + Sold':visStatusFilter==='sold'?'Sold':'All';
   if(!ls.length){alert('No slabs match this filter at this location.');return;}
 
   var SLfull={available:'Available',sold:'Sold',reserved:'Reserved',consigned:'Consigned'};
@@ -2741,7 +2747,18 @@ function printVisualReport(){
     // Lot sections with photo tiles
     lotSections+
 
-    '<div style="text-align:center;font-size:10px;color:#999;margin-top:12px;border-top:1px solid #e0e0e0;padding-top:8px">'+
+    // Signature
+    '<div style="margin-top:40px;padding-top:24px;border-top:2px solid #e0e0e0">'+
+    '<div style="display:flex;justify-content:flex-end">'+
+    '<div style="text-align:center;min-width:300px">'+
+    '<div style="height:36px"></div>'+
+    '<div style="border-bottom:1px solid #333;width:300px;margin-bottom:6px"></div>'+
+    '<div style="font-size:12px;color:#333;font-weight:600">'+selLoc+'</div>'+
+    '<div style="font-size:11px;color:#666;margin-top:2px">Authorized Signature</div>'+
+    '<div style="font-size:11px;color:#999;margin-top:6px">Date: _______________</div>'+
+    '</div></div></div>'+
+
+    '<div style="text-align:center;font-size:10px;color:#999;margin-top:16px;border-top:1px solid #e0e0e0;padding-top:8px">'+
     cfg.name+' — Visual Report — '+selLoc+' — '+filterLabel+' — '+ls.length+' slabs'+
     '</div></div>';
 
