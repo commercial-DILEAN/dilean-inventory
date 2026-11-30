@@ -193,6 +193,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       <button class="nb" onclick="showPage('transfer')">📋 Transfer</button>
       <button class="nb" onclick="showPage('alerts')">🔔 Alerts</button>
       <button class="nb" onclick="showPage('bills')">💳 Bills</button>
+      <button class="nb" onclick="showPage('expenses')">💰 Expenses</button>
       <button class="nb" onclick="showPage('archive')">🗄 Archive</button>
       <button class="nb" onclick="showPage('settings')">Settings</button>
     </div>
@@ -553,6 +554,97 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       </div>
       <div class="sr" id="bills-stats"></div>
       <div id="bills-list"></div>
+    </div>
+
+    <!-- EXPENSES -->
+    <div id="page-expenses" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:14px;font-weight:600;color:var(--t1)">💰 Expense Control</div>
+          <div style="font-size:12px;color:var(--t2);margin-top:2px">Operational expenses for accounting and tax reporting</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="exp-filter-month" onchange="renderExpenses()" style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
+            <option value="">All months</option>
+            <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+            <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+            <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+          </select>
+          <input type="number" id="exp-filter-year" placeholder="Year" value="2026" min="2020" max="2099" onchange="renderExpenses()" style="width:72px;padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
+          <select id="exp-filter-cat" onchange="renderExpenses()" style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
+            <option value="">All categories</option>
+          </select>
+          <select id="exp-filter-cont" onchange="renderExpenses()" style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1);max-width:150px">
+            <option value="">All containers</option>
+          </select>
+          <button class="btn" onclick="printExpensesReport()" style="border-color:#185fa5;color:#185fa5">🖨 Report</button>
+          <button class="btn" onclick="openExpCatModal()" style="border-color:#666;color:#666">⚙ Categories</button>
+          <button class="btn p readonly-hide" onclick="openExpModal()">+ New Expense</button>
+        </div>
+      </div>
+      <div id="exp-summary" style="margin-bottom:14px"></div>
+      <div id="exp-by-cat" style="margin-bottom:14px"></div>
+      <div class="tw"><table>
+        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Container</th><th>Payment</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="exp-body"></tbody>
+      </table></div>
+    </div>
+
+    <!-- MODAL EXPENSE -->
+    <div class="modal hidden" id="exp-modal">
+      <div class="mc" style="max-width:520px">
+        <div class="mh"><span id="exp-modal-title">New Expense</span><button class="mc2" onclick="closeM('exp-modal')">✕</button></div>
+        <div class="mb">
+          <div class="fg">
+            <div class="fi"><label>Date *</label><input type="date" id="exp-date"></div>
+            <div class="fi"><label>Category *</label>
+              <select id="exp-cat">
+                <option value="">Select category...</option>
+              </select>
+            </div>
+            <div class="fi"><label>Description</label><input type="text" id="exp-desc" placeholder="Brief description"></div>
+            <div class="fi"><label>Amount (USD) *</label><input type="number" id="exp-amt" step="0.01" min="0" placeholder="0.00"></div>
+            <div class="fi"><label>Payment Method</label>
+              <select id="exp-pay">
+                <option value="wire">Wire Transfer</option>
+                <option value="zelle">Zelle</option>
+                <option value="check">Check</option>
+                <option value="card">Credit/Debit Card</option>
+                <option value="cash">Cash</option>
+                <option value="ach">ACH</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="fi"><label>Container (optional)</label>
+              <select id="exp-cont">
+                <option value="">— not linked —</option>
+              </select>
+            </div>
+            <div class="fi"><label>Notes</label><textarea id="exp-notes" rows="2" placeholder="Additional notes for accounting..." style="resize:vertical"></textarea></div>
+          </div>
+        </div>
+        <div class="mf"><button class="btn" onclick="closeM('exp-modal')">Cancel</button><button class="btn p" onclick="saveExpense()">Save</button></div>
+      </div>
+    </div>
+
+    <!-- MODAL CATEGORIES -->
+    <div class="modal hidden" id="exp-cat-modal">
+      <div class="mc" style="max-width:440px">
+        <div class="mh"><span>Expense Categories</span><button class="mc2" onclick="closeM('exp-cat-modal')">✕</button></div>
+        <div class="mb">
+          <div style="font-size:12px;color:var(--t2);margin-bottom:12px">Default categories are fixed. You can add custom categories below.</div>
+          <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Default</div>
+          <div id="exp-default-cats" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
+          <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Custom</div>
+          <div id="exp-custom-cats-list" style="margin-bottom:12px"></div>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="exp-new-cat" placeholder="New category name..." style="flex:1;padding:7px 10px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
+            <button class="btn p" onclick="addExpCat()">+ Add</button>
+          </div>
+        </div>
+        <div class="mf"><button class="btn p" onclick="closeM('exp-cat-modal')">Done</button></div>
+      </div>
     </div>
 
     <!-- ARQUIVO -->
@@ -1048,7 +1140,7 @@ function startApp(){
     document.getElementById('readonly-banner').style.display='none'; // hide banner for visual mode — they know it's view only
     // Hide all nav tabs except Visual
     document.querySelectorAll('.nb').forEach(function(b){b.style.display='none';});
-    var tabs=['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','archive','settings'];
+    var tabs=['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','expenses','archive','settings'];
     var visBtn=document.querySelector('.nb[onclick*="visual"]');
     if(visBtn){visBtn.style.display='';visBtn.classList.add('active');}
     // Add logout button to topbar
@@ -1116,6 +1208,7 @@ async function sbU(t,id,d){
 async function sbD(t,id){var r=await fetch(SB+'/rest/v1/'+t+'?id=eq.'+id,{method:'DELETE',headers:H});if(!r.ok)throw new Error(await r.text());}
 async function sbUpsert(t,d){var r=await fetch(SB+'/rest/v1/'+t,{method:'POST',headers:Object.assign({},H,{'Prefer':'resolution=merge-duplicates'}),body:JSON.stringify(d)});if(!r.ok)throw new Error(await r.text());return r.json();}
 
+var expenses=[],expCustomCats=[];
 var slabs=[],invoices=[],bulkMode=false,bulkSel=[],transfers=[],proformas=[],packingLists=[],clients=[],bills=[],fixedExps=[],generalExps=[],containers=[],finBalance=0,finBalanceDate='',locs=['Meta Surface','ZTX Surfaces','Pacific Shore','Hope Solutions','Escritório'];
 var editId=null,editInvId=null,editClientId=null,selLoc=null,selIds=[],curPhoto=null,eic=0,visStatusFilter='all';
 var cfg={name:'DILEAN MARBLES CORP',addr:'1661 E Sample Rd, Pompano Beach FL 33064',phone:'346 455 8150',email:'',bank:'Bank Of America, N.A.',acct:'8981 6729 0208',wire:'063100277',swift:'BOFAUS6S',zelle:'346 455 8150',bankAddr:'555 California St., San Francisco, CA 94104'};
@@ -1187,8 +1280,14 @@ async function init(){
         if(s.key==='generalExps'&&s.value)generalExps=s.value;
         if(s.key==='containers'&&s.value)containers=s.value;
         if(s.key==='finBalance'&&s.value){finBalance=s.value.amount||0;finBalanceDate=s.value.date||'';}
+        if(s.key==='expCustomCats'&&s.value)expCustomCats=s.value;
       });
     }
+    // Load expenses from dedicated table
+    try{
+      var er=await fetch(SB+'/rest/v1/expenses?order=date.desc,created_at.desc&limit=2000',{headers:H});
+      expenses=er.ok?await er.json():[];
+    }catch(ex){expenses=[];}
     sync('ok','Synced '+new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}));
     document.getElementById('loading-screen').classList.add('hidden');
     document.getElementById('page-inventory').classList.remove('hidden');
@@ -7322,6 +7421,257 @@ async function saveBulkLocation(){
 
 function closeM(id){document.getElementById(id).classList.add('hidden');}
 document.querySelectorAll('.mb').forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.add('hidden');});});
+// ── EXPENSES ───────────────────────────────────────────────────────────────
+var EXP_DEFAULT_CATS=[
+  'Freight / Shipping','Customs & Import Duties','Taxes & Government Fees',
+  'Material Purchase','Stone Fabrication / Processing','Storage / Warehousing',
+  'Labor / Services','Meals & Entertainment','Banking & Wire Fees',
+  'Insurance','Legal & Accounting','Marketing & Advertising',
+  'Travel & Transportation','Office Supplies','Utilities',
+  'Rent / Lease','Equipment Purchase','Repairs & Maintenance',
+  'Commissions','Port Fees','Inspection & Certification','Other'
+];
+
+function expAllCats(){return EXP_DEFAULT_CATS.concat(expCustomCats).sort();}
+
+function populateExpCatSelects(){
+  var cats=expAllCats();
+  ['exp-cat','exp-filter-cat'].forEach(function(id){
+    var el=document.getElementById(id);if(!el)return;
+    var cur=el.value;
+    var base=id==='exp-filter-cat'?'<option value="">All categories</option>':'<option value="">Select category...</option>';
+    el.innerHTML=base+cats.map(function(c){return'<option value="'+c+'"'+(c===cur?' selected':'')+'>'+c+'</option>';}).join('');
+  });
+}
+
+function populateExpContSelects(){
+  var opts='<option value="">— not linked —</option>'+containers.map(function(c){return'<option value="'+c.id+'">'+c.id+(c.origin?' ('+c.origin+')':'')+'</option>';}).join('');
+  var filt='<option value="">All containers</option>'+containers.map(function(c){return'<option value="'+c.id+'">'+c.id+'</option>';}).join('');
+  var el1=document.getElementById('exp-cont');if(el1)el1.innerHTML=opts;
+  var el2=document.getElementById('exp-filter-cont');if(el2)el2.innerHTML=filt;
+}
+
+var editExpId=null;
+function openExpModal(id){
+  editExpId=id||null;
+  var e=id?expenses.find(function(x){return x.id===id;}):null;
+  document.getElementById('exp-modal-title').textContent=e?'Edit Expense':'New Expense';
+  document.getElementById('exp-date').value=e?e.date:new Date().toISOString().slice(0,10);
+  document.getElementById('exp-desc').value=e?e.description||'':'';
+  document.getElementById('exp-amt').value=e?e.amount:'';
+  document.getElementById('exp-pay').value=e?e.payment_method||'wire':'wire';
+  document.getElementById('exp-notes').value=e?e.notes||'':'';
+  populateExpCatSelects();
+  populateExpContSelects();
+  if(e){document.getElementById('exp-cat').value=e.category;document.getElementById('exp-cont').value=e.container_id||'';}
+  openM('exp-modal');
+}
+
+async function saveExpense(){
+  var date=document.getElementById('exp-date').value;
+  var cat=document.getElementById('exp-cat').value;
+  var amt=parseFloat(document.getElementById('exp-amt').value);
+  if(!date||!cat||isNaN(amt)||amt<=0){alert('Date, category and amount are required.');return;}
+  var rec={
+    date:date,category:cat,
+    description:document.getElementById('exp-desc').value.trim()||null,
+    amount:amt,
+    payment_method:document.getElementById('exp-pay').value,
+    container_id:document.getElementById('exp-cont').value||null,
+    notes:document.getElementById('exp-notes').value.trim()||null
+  };
+  try{
+    sync('spin','Saving...');
+    if(editExpId){
+      var r=await fetch(SB+'/rest/v1/expenses?id=eq.'+editExpId,{method:'PATCH',headers:H,body:JSON.stringify(rec)});
+      if(!r.ok)throw new Error(await r.text());
+      expenses=expenses.map(function(x){return x.id===editExpId?Object.assign({},x,rec):x;});
+    } else {
+      var r=await fetch(SB+'/rest/v1/expenses',{method:'POST',headers:Object.assign({'Prefer':'return=representation'},H),body:JSON.stringify(rec)});
+      if(!r.ok)throw new Error(await r.text());
+      var saved=await r.json();
+      expenses.unshift(Array.isArray(saved)?saved[0]:saved);
+    }
+    sync('ok','Saved');closeM('exp-modal');renderExpenses();
+  }catch(e){sync('err','Error');alert(e.message);}
+}
+
+async function deleteExpense(id){
+  if(!confirm('Delete this expense?'))return;
+  try{
+    sync('spin','Deleting...');
+    var r=await fetch(SB+'/rest/v1/expenses?id=eq.'+id,{method:'DELETE',headers:H});
+    if(!r.ok)throw new Error(await r.text());
+    expenses=expenses.filter(function(x){return x.id!==id;});
+    sync('ok','Deleted');renderExpenses();
+  }catch(e){sync('err','Error');alert(e.message);}
+}
+
+function renderExpenses(){
+  populateExpCatSelects();
+  populateExpContSelects();
+
+  var month=document.getElementById('exp-filter-month').value;
+  var year=(document.getElementById('exp-filter-year').value||'').trim();
+  var cat=document.getElementById('exp-filter-cat').value;
+  var cont=document.getElementById('exp-filter-cont').value;
+
+  var filtered=expenses.filter(function(e){
+    if(month&&!e.date.startsWith((year||'2026')+'-'+month))return false;
+    if(!month&&year&&!e.date.startsWith(year))return false;
+    if(cat&&e.category!==cat)return false;
+    if(cont&&e.container_id!==cont)return false;
+    return true;
+  });
+
+  // Summary card
+  var total=filtered.reduce(function(s,e){return s+parseFloat(e.amount||0);},0);
+  document.getElementById('exp-summary').innerHTML=
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px">'+
+    '<div style="background:var(--b2);border:1px solid var(--br1);border-radius:8px;padding:10px 18px;text-align:center;min-width:120px">'+
+    '<div style="font-size:10px;color:var(--t2);text-transform:uppercase;font-weight:600">Total Expenses</div>'+
+    '<div style="font-size:22px;font-weight:700;color:#a32d2d">$'+total.toFixed(2)+'</div>'+
+    '<div style="font-size:10px;color:var(--t2)">'+filtered.length+' records</div>'+
+    '</div></div>';
+
+  // By-category breakdown
+  var bycat={};
+  filtered.forEach(function(e){
+    bycat[e.category]=(bycat[e.category]||0)+parseFloat(e.amount||0);
+  });
+  var catEntries=Object.entries(bycat).sort(function(a,b){return b[1]-a[1];});
+  var catHtml=catEntries.map(function(e){
+    var pct=total>0?(e[1]/total*100).toFixed(1):0;
+    var barW=total>0?Math.round(e[1]/total*180):0;
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">'+
+      '<div style="font-size:11px;color:var(--t1);min-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+e[0]+'</div>'+
+      '<div style="background:var(--br1);border-radius:4px;height:10px;width:180px;overflow:hidden"><div style="background:#a32d2d;height:100%;width:'+barW+'px;border-radius:4px"></div></div>'+
+      '<div style="font-size:11px;color:var(--t2);min-width:60px;text-align:right">$'+e[1].toFixed(2)+'</div>'+
+      '<div style="font-size:10px;color:var(--t2);min-width:36px">'+pct+'%</div>'+
+    '</div>';
+  }).join('');
+  document.getElementById('exp-by-cat').innerHTML=catEntries.length?
+    '<div style="background:var(--b2);border:1px solid var(--br1);border-radius:8px;padding:12px 16px">'+
+    '<div style="font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;margin-bottom:10px">By Category</div>'+
+    catHtml+'</div>':'';
+
+  // Table
+  var payLabel={wire:'Wire',zelle:'Zelle',check:'Check',card:'Card',cash:'Cash',ach:'ACH',other:'Other'};
+  var tbody=document.getElementById('exp-body');
+  tbody.innerHTML=filtered.length?filtered.map(function(e){
+    var cont=e.container_id?'<span style="background:var(--b2);padding:1px 6px;border-radius:4px;font-size:10px">'+e.container_id+'</span>':'<span style="color:var(--t2)">—</span>';
+    return '<tr>'+
+      '<td style="white-space:nowrap">'+e.date+'</td>'+
+      '<td><span style="background:var(--b2);padding:2px 8px;border-radius:10px;font-size:11px">'+e.category+'</span></td>'+
+      '<td>'+(e.description||'<span style="color:var(--t2)">—</span>')+'</td>'+
+      '<td>'+cont+'</td>'+
+      '<td style="font-size:11px;color:var(--t2)">'+(payLabel[e.payment_method]||e.payment_method||'—')+'</td>'+
+      '<td style="font-weight:600;color:#a32d2d;white-space:nowrap">$'+parseFloat(e.amount||0).toFixed(2)+'</td>'+
+      '<td style="font-size:11px;color:var(--t2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+(e.notes||'')+'">'+
+        (e.notes||'<span style="color:var(--br1)">—</span>')+'</td>'+
+      '<td><button class="btn sm" onclick="openExpModal(\''+e.id+'\')" style="margin-right:4px">✏</button>'+
+        '<button class="btn sm" onclick="deleteExpense(\''+e.id+'\')" style="color:var(--w);border-color:var(--w)">🗑</button></td>'+
+    '</tr>';
+  }).join(''):'<tr><td colspan="8" style="text-align:center;color:var(--t2);padding:24px">No expenses found for this filter.</td></tr>';
+}
+
+function openExpCatModal(){
+  document.getElementById('exp-default-cats').innerHTML=EXP_DEFAULT_CATS.map(function(c){
+    return'<span style="background:var(--b2);border:1px solid var(--br1);border-radius:10px;padding:2px 10px;font-size:11px">'+c+'</span>';
+  }).join('');
+  renderCustomCatsList();
+  openM('exp-cat-modal');
+}
+
+function renderCustomCatsList(){
+  var el=document.getElementById('exp-custom-cats-list');
+  el.innerHTML=expCustomCats.length?expCustomCats.map(function(c,i){
+    return'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:var(--b2);border-radius:6px;margin-bottom:4px">'+
+      '<span style="font-size:12px">'+c+'</span>'+
+      '<button class="btn sm" onclick="removeExpCat('+i+')" style="color:var(--w);border-color:var(--w);padding:2px 6px;font-size:10px">✕</button>'+
+    '</div>';
+  }).join(''):'<div style="font-size:12px;color:var(--t2);padding:4px 0">No custom categories yet.</div>';
+}
+
+async function addExpCat(){
+  var val=document.getElementById('exp-new-cat').value.trim();
+  if(!val)return;
+  if(EXP_DEFAULT_CATS.includes(val)||expCustomCats.includes(val)){alert('Category already exists.');return;}
+  expCustomCats.push(val);
+  document.getElementById('exp-new-cat').value='';
+  await saveExpCats();
+  renderCustomCatsList();
+  populateExpCatSelects();
+}
+
+async function removeExpCat(i){
+  if(!confirm('Remove category "'+expCustomCats[i]+'"?'))return;
+  expCustomCats.splice(i,1);
+  await saveExpCats();
+  renderCustomCatsList();
+  populateExpCatSelects();
+}
+
+async function saveExpCats(){
+  try{
+    await fetch(SB+'/rest/v1/settings',{method:'POST',headers:Object.assign({'Prefer':'resolution=merge-duplicates'},H),body:JSON.stringify({key:'expCustomCats',value:expCustomCats})});
+  }catch(e){console.warn('Failed to save custom categories:',e);}
+}
+
+function printExpensesReport(){
+  var month=document.getElementById('exp-filter-month').value;
+  var year=(document.getElementById('exp-filter-year').value||'').trim();
+  var cat=document.getElementById('exp-filter-cat').value;
+  var filtered=expenses.filter(function(e){
+    if(month&&!e.date.startsWith((year||'2026')+'-'+month))return false;
+    if(!month&&year&&!e.date.startsWith(year))return false;
+    if(cat&&e.category!==cat)return false;
+    return true;
+  });
+  var total=filtered.reduce(function(s,e){return s+parseFloat(e.amount||0);},0);
+  var bycat={};
+  filtered.forEach(function(e){bycat[e.category]=(bycat[e.category]||0)+parseFloat(e.amount||0);});
+  var periodLabel=(month?(document.querySelector('#exp-filter-month option[value="'+month+'"]')||{textContent:month}).textContent:'All months')+' '+(year||'');
+  var payLabel={wire:'Wire',zelle:'Zelle',check:'Check',card:'Card',cash:'Cash',ach:'ACH',other:'Other'};
+  var html='<div style="font-family:Arial,sans-serif;padding:24px;max-width:900px;color:#000">'+
+    '<div style="display:flex;justify-content:space-between;border-bottom:3px solid #1a5c3a;padding-bottom:12px;margin-bottom:16px">'+
+    '<div><div style="font-size:18px;font-weight:700;color:#1a5c3a">'+cfg.name+'</div>'+
+    '<div style="font-size:11px;color:#666">'+cfg.addr+'</div></div>'+
+    '<div style="text-align:right"><div style="font-size:16px;font-weight:700;color:#1a5c3a">EXPENSE REPORT</div>'+
+    '<div style="font-size:11px;color:#666">Period: '+periodLabel+'</div>'+
+    '<div style="font-size:11px;color:#666">'+new Date().toLocaleDateString('en-US')+'</div></div></div>'+
+    '<div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">'+
+    '<div style="background:#fcebeb;border:1px solid #f09595;border-radius:6px;padding:10px 18px;text-align:center">'+
+    '<div style="font-size:10px;color:#a32d2d;font-weight:600;text-transform:uppercase">Total Expenses</div>'+
+    '<div style="font-size:24px;font-weight:700;color:#a32d2d">$'+total.toFixed(2)+'</div></div>'+
+    '<div style="background:#f7f7f7;border:1px solid #ddd;border-radius:6px;padding:10px 18px;text-align:center">'+
+    '<div style="font-size:10px;color:#555;font-weight:600;text-transform:uppercase">Records</div>'+
+    '<div style="font-size:24px;font-weight:700;color:#333">'+filtered.length+'</div></div></div>'+
+    '<div style="margin-bottom:16px"><div style="font-weight:600;font-size:12px;color:#333;margin-bottom:8px;text-transform:uppercase;border-bottom:1px solid #ddd;padding-bottom:4px">Summary by Category</div>'+
+    Object.entries(bycat).sort(function(a,b){return b[1]-a[1];}).map(function(e){
+      return'<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px"><span>'+e[0]+'</span><span style="font-weight:600">$'+e[1].toFixed(2)+'</span></div>';
+    }).join('')+'</div>'+
+    '<div style="font-weight:600;font-size:12px;color:#333;margin-bottom:8px;text-transform:uppercase;border-bottom:1px solid #ddd;padding-bottom:4px">Detail</div>'+
+    '<table style="width:100%;border-collapse:collapse;font-size:11px">'+
+    '<thead><tr style="background:#f0f7f3"><th style="padding:6px 8px;text-align:left;border-bottom:1px solid #ddd">Date</th><th style="padding:6px 8px;text-align:left;border-bottom:1px solid #ddd">Category</th><th style="padding:6px 8px;text-align:left;border-bottom:1px solid #ddd">Description</th><th style="padding:6px 8px;text-align:left;border-bottom:1px solid #ddd">Container</th><th style="padding:6px 8px;text-align:left;border-bottom:1px solid #ddd">Payment</th><th style="padding:6px 8px;text-align:right;border-bottom:1px solid #ddd">Amount</th></tr></thead><tbody>'+
+    filtered.map(function(e,i){
+      return'<tr style="background:'+(i%2===0?'#fff':'#f9f9f9')+'">'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee">'+e.date+'</td>'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee">'+e.category+'</td>'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee">'+(e.description||'—')+'</td>'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee">'+(e.container_id||'—')+'</td>'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee">'+(payLabel[e.payment_method]||'—')+'</td>'+
+        '<td style="padding:5px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:600">$'+parseFloat(e.amount||0).toFixed(2)+'</td>'+
+      '</tr>';
+    }).join('')+
+    '<tr style="background:#f0f7f3;font-weight:700"><td colspan="5" style="padding:6px 8px;border-top:2px solid #1a5c3a">TOTAL</td><td style="padding:6px 8px;border-top:2px solid #1a5c3a;text-align:right;color:#a32d2d">$'+total.toFixed(2)+'</td></tr>'+
+    '</tbody></table>'+
+    '<div style="text-align:center;font-size:10px;color:#999;margin-top:16px;border-top:1px solid #eee;padding-top:8px">'+cfg.name+' — Expense Report — '+periodLabel+'</div>'+
+    '</div>';
+  document.getElementById('print-area').innerHTML=html;
+  window.print();
+}
+
 // ── ARCHIVE ────────────────────────────────────────────────────────────────
 async function renderArchive(){
   var tbody=document.getElementById('arc-body');
@@ -7415,8 +7765,8 @@ async function archiveSoldSlabs(){
 }
 
 function showPage(p){
-  ['inventory','visual','invoices','report','clients','containers','financeiro','proforma','transfer','alerts','bills','archive','settings'].forEach(function(pg){document.getElementById('page-'+pg).classList.toggle('hidden',pg!==p);});
-  document.querySelectorAll('.nb').forEach(function(b,i){b.classList.toggle('active',['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','archive','settings'][i]===p);});
+  ['inventory','visual','invoices','report','clients','containers','financeiro','proforma','transfer','alerts','bills','expenses','archive','settings'].forEach(function(pg){document.getElementById('page-'+pg).classList.toggle('hidden',pg!==p);});
+  document.querySelectorAll('.nb').forEach(function(b,i){b.classList.toggle('active',['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','expenses','archive','settings'][i]===p);});
   if(p==='visual'){renderConsignmentSummary();renderVis().catch(function(e){console.error(e)});}
   if(p==='invoices')renderInvoices();
   if(p==='report')renderReport();
@@ -7427,6 +7777,7 @@ function showPage(p){
   if(p==='transfer'){initTransferPage();}
   if(p==='alerts')renderAlerts();
   if(p==='bills')renderBills();
+  if(p==='expenses')renderExpenses();
   if(p==='archive')renderArchive();
   if(p==='settings')loadSettingsForm();
 }
