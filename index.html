@@ -2092,6 +2092,9 @@ async function saveInv(){if(READONLY)return;
     obs:document.getElementById('iobs').value.trim()};
   try{
     sync('spin','Saving...');
+    // Capture old slab_ids BEFORE updating the invoice record
+    var oldSlabIds=editInvId?(invoices.find(function(i){return i.id===editInvId;})||{slab_ids:[]}).slab_ids||[]:[];
+
     if(editInvId){
       await sbU('invoices',editInvId,inv);
       invoices=invoices.map(function(i){return i.id===editInvId?inv:i;});
@@ -2099,18 +2102,31 @@ async function saveInv(){if(READONLY)return;
       await sbI('invoices',[inv]);
       invoices.push(inv);
     }
-    // dar baixa automática assim que faturar — chapa saiu independente do pagamento
+
+    // Revert slabs that were REMOVED from the invoice → back to available
+    var removedIds=oldSlabIds.filter(function(id){return selIds.indexOf(id)===-1;});
+    for(var i=0;i<removedIds.length;i++){
+      var s=slabs.find(function(x){return x.id===removedIds[i];});
+      if(!s)continue;
+      s.status='available';s.sold_to=null;s.location=null;
+      await sbU('slabs',s.id,{status:'available',sold_to:null,location:null});
+    }
+
+    // Mark current slabs as sold (new additions or confirm existing)
     for(var i=0;i<selIds.length;i++){
       var s=slabs.find(function(x){return x.id===selIds[i];});
       if(!s)continue;
       // Sempre atualiza status, sold_to E location para o cliente da invoice
-      // Assim tudo fica consistente: onde está, vendido para quem, e status
-      s.status='sold';
-      s.sold_to=client;
-      s.location=client;
+      s.status='sold';s.sold_to=client;s.location=client;
       await sbU('slabs',s.id,{status:'sold',sold_to:client,location:client});
     }
-    sync('ok','Saved');closeM('ivm');rebuildSels();renderInvoices();renderStats();renderTable();
+
+    if(removedIds.length){
+      sync('ok','Saved — '+removedIds.length+' slab'+(removedIds.length>1?'s':'')+' returned to stock');
+    } else {
+      sync('ok','Saved');
+    }
+    closeM('ivm');rebuildSels();renderInvoices();renderStats();renderTable();
   }catch(e){sync('err','Error');alert(e.message);}
 }
 
