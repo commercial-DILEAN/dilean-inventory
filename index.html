@@ -244,7 +244,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
           </select>
           <button class="btn" onclick="printSlabReport()">🖨 Stock report</button>
         </div>
-        <button class="btn readonly-hide" onclick="archiveSoldSlabs()" style="border-color:#7c5c2e;color:#7c5c2e" title="Archive all slabs with status Sold">🗄 Archive sold</button>
+        <button id="btn-show-sold" class="btn" onclick="toggleShowSold()" style="border-color:#7c5c2e;color:#7c5c2e" title="Mostrar ou ocultar chapas vendidas">👁 Mostrar vendidas</button>
       </div>
       <div id="msum" class="hidden"><div class="sec" id="msumt"></div><div class="mc" id="mc"></div></div>
       <div class="tw">
@@ -1182,9 +1182,9 @@ var H={'Content-Type':'application/json','apikey':SK,'Authorization':'Bearer '+S
 
 async function sbG(t,q){var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc'+(q||''),{headers:H});if(!r.ok)throw new Error(await r.text());return r.json();}
 async function sbGNoPhoto(t){
-  // load slabs without photo field to avoid huge JSON; excludes archived slabs
+  // load slabs without photo field to avoid huge JSON; loads ALL slabs (incl. archived) so invoice printing works
   var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish,archived';
-  var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc&select='+cols+'&archived=neq.true',{headers:H});
+  var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc&select='+cols,{headers:H});
   if(!r.ok)throw new Error(await r.text());
   return r.json();
 }
@@ -1210,7 +1210,7 @@ async function sbUpsert(t,d){var r=await fetch(SB+'/rest/v1/'+t,{method:'POST',h
 
 var expenses=[],expCustomCats=[];
 var slabs=[],invoices=[],bulkMode=false,bulkSel=[],transfers=[],proformas=[],packingLists=[],clients=[],bills=[],fixedExps=[],generalExps=[],containers=[],finBalance=0,finBalanceDate='',locs=['Meta Surface','ZTX Surfaces','Pacific Shore','Hope Solutions','Escritório'];
-var editId=null,editInvId=null,editClientId=null,selLoc=null,selIds=[],curPhoto=null,eic=0,visStatusFilter='all';
+var editId=null,editInvId=null,editClientId=null,selLoc=null,selIds=[],curPhoto=null,eic=0,visStatusFilter='all',showSold=false;
 var cfg={name:'DILEAN MARBLES CORP',addr:'1661 E Sample Rd, Pompano Beach FL 33064',phone:'346 455 8150',email:'',bank:'Bank Of America, N.A.',acct:'8981 6729 0208',wire:'063100277',swift:'BOFAUS6S',zelle:'346 455 8150',bankAddr:'555 California St., San Francisco, CA 94104'};
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -1534,6 +1534,7 @@ function filteredSlabs(){
     st=document.getElementById('fs').value,
     fc=document.getElementById('fc')?document.getElementById('fc').value:'';
   return slabs.filter(function(s){
+    if(s.archived&&!showSold)return false;
     var txt=[s.lot,s.num,s.material,s.type,s.location,s.obs,s.sold_to].join(' ').toLowerCase();
     var contOk = !fc || s.container_id===fc;
     return(!q||txt.includes(q))&&(!mat||s.material===mat)&&(!loc||s.location===loc)&&(!st||s.status===st)&&contOk;
@@ -1846,8 +1847,8 @@ async function renderVis(){
     try{
       var locEnc=encodeURIComponent(selLoc);
       // Use PostgREST or() filter + high limit to get all photos in one call
-      var r1=await fetch(SB+'/rest/v1/slabs?location=eq.'+locEnc+'&archived=neq.true&select=id,photo&limit=500',{headers:H});
-      var r2=await fetch(SB+'/rest/v1/slabs?sold_to=eq.'+locEnc+'&status=eq.sold&archived=neq.true&select=id,photo&limit=500',{headers:H});
+      var r1=await fetch(SB+'/rest/v1/slabs?location=eq.'+locEnc+'&select=id,photo&limit=500',{headers:H});
+      var r2=await fetch(SB+'/rest/v1/slabs?sold_to=eq.'+locEnc+'&status=eq.sold&select=id,photo&limit=500',{headers:H});
       var d1=r1.ok?await r1.json():[];
       var d2=r2.ok?await r2.json():[];
       var allRows=d1.concat(d2);
@@ -2202,22 +2203,21 @@ async function saveInv(){if(READONLY)return;
       invoices.push(inv);
     }
 
-    // Revert slabs that were REMOVED from the invoice → back to available
+    // Revert slabs that were REMOVED from the invoice → back to available + unarchive
     var removedIds=oldSlabIds.filter(function(id){return selIds.indexOf(id)===-1;});
     for(var i=0;i<removedIds.length;i++){
       var s=slabs.find(function(x){return x.id===removedIds[i];});
       if(!s)continue;
-      s.status='available';s.sold_to=null;s.location=null;
-      await sbU('slabs',s.id,{status:'available',sold_to:null,location:null});
+      s.status='available';s.sold_to=null;s.location=null;s.archived=false;
+      await sbU('slabs',s.id,{status:'available',sold_to:null,location:null,archived:false});
     }
 
-    // Mark current slabs as sold (new additions or confirm existing)
+    // Mark current slabs as sold + archive (they disappear from main inventory)
     for(var i=0;i<selIds.length;i++){
       var s=slabs.find(function(x){return x.id===selIds[i];});
       if(!s)continue;
-      // Sempre atualiza status, sold_to E location para o cliente da invoice
-      s.status='sold';s.sold_to=client;s.location=client;
-      await sbU('slabs',s.id,{status:'sold',sold_to:client,location:client});
+      s.status='sold';s.sold_to=client;s.location=client;s.archived=true;
+      await sbU('slabs',s.id,{status:'sold',sold_to:client,location:client,archived:true});
     }
 
     if(removedIds.length){
@@ -7747,21 +7747,29 @@ async function unarchiveSlab(id){
 }
 
 async function archiveSoldSlabs(){
-  var soldCount=slabs.filter(function(s){return s.status==='sold';}).length;
-  if(!soldCount){alert('No sold slabs to archive.');return;}
+  var soldCount=slabs.filter(function(s){return s.status==='sold'&&!s.archived;}).length;
+  if(!soldCount){alert('No unarchived sold slabs to archive.');return;}
   if(!confirm('Archive '+soldCount+' sold slab'+(soldCount!==1?'s':'')+' now?\n\nThey will be hidden from the main system but can be found in the Archive tab.'))return;
   try{
     sync('spin','Archiving...');
     var r=await fetch(SB+'/rest/v1/slabs?status=eq.sold&archived=neq.true',{method:'PATCH',headers:H,body:JSON.stringify({archived:true})});
     if(!r.ok)throw new Error(await r.text());
     sync('ok',soldCount+' slabs archived');
-    // reload
-    var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish,archived';
-    var r2=await fetch(SB+'/rest/v1/slabs?order=created_at.asc&select='+cols+'&archived=neq.true',{headers:H});
-    slabs=r2.ok?await r2.json():slabs;
+    slabs.forEach(function(s){if(s.status==='sold')s.archived=true;});
     renderTable();renderStats();rebuildSels();
     alert('Done! '+soldCount+' sold slabs were archived.\nTo view or restore them, go to the 🗄 Archive tab.');
   }catch(e){sync('err','Error: '+e.message);}
+}
+
+function toggleShowSold(){
+  showSold=!showSold;
+  var btn=document.getElementById('btn-show-sold');
+  if(btn){
+    btn.textContent=showSold?'🙈 Ocultar vendidas':'👁 Mostrar vendidas';
+    btn.style.background=showSold?'#7c5c2e':'';
+    btn.style.color=showSold?'#fff':'#7c5c2e';
+  }
+  renderTable();renderStats();
 }
 
 function showPage(p){
