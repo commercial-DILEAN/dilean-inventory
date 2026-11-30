@@ -193,6 +193,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       <button class="nb" onclick="showPage('transfer')">📋 Transfer</button>
       <button class="nb" onclick="showPage('alerts')">🔔 Alerts</button>
       <button class="nb" onclick="showPage('bills')">💳 Bills</button>
+      <button class="nb" onclick="showPage('archive')">🗄 Archive</button>
       <button class="nb" onclick="showPage('settings')">Settings</button>
     </div>
     <div class="sy"><span class="sd" id="sd"></span><span id="st">Connecting...</span></div>
@@ -242,6 +243,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
           </select>
           <button class="btn" onclick="printSlabReport()">🖨 Stock report</button>
         </div>
+        <button class="btn readonly-hide" onclick="archiveSoldSlabs()" style="border-color:#7c5c2e;color:#7c5c2e" title="Archive all slabs with status Sold">🗄 Archive sold</button>
       </div>
       <div id="msum" class="hidden"><div class="sec" id="msumt"></div><div class="mc" id="mc"></div></div>
       <div class="tw">
@@ -551,6 +553,30 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       </div>
       <div class="sr" id="bills-stats"></div>
       <div id="bills-list"></div>
+    </div>
+
+    <!-- ARQUIVO -->
+    <div id="page-archive" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:14px;font-weight:600;color:var(--t1)">🗄 Archived Slabs</div>
+          <div style="font-size:12px;color:var(--t2);margin-top:2px">Sold slabs removed from the main system. Read-only history.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="text" id="arc-lot" placeholder="Lot..." style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1);width:90px">
+          <input type="text" id="arc-mat" placeholder="Material..." style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1);width:130px">
+          <input type="text" id="arc-client" placeholder="Client..." style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1);width:130px">
+          <input type="date" id="arc-from" style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)" title="From date">
+          <input type="date" id="arc-to" style="padding:5px 8px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)" title="To date">
+          <button class="btn p" onclick="renderArchive()">🔍 Search</button>
+          <button class="btn" onclick="clearArchiveFilters()">✕ Clear</button>
+        </div>
+      </div>
+      <div id="arc-stats" style="margin-bottom:12px"></div>
+      <div class="tw"><table id="arc-table">
+        <thead><tr><th>#</th><th>Lot / Slab</th><th>Material</th><th>Dimensions</th><th>Location</th><th>Sold To</th><th>Created</th><th>Archived</th><th></th></tr></thead>
+        <tbody id="arc-body"><tr><td colspan="9" style="text-align:center;color:var(--t2);padding:24px">Use the filters above and click Search</td></tr></tbody>
+      </table></div>
     </div>
 
     <!-- CONFIGURAÇÕES -->
@@ -1022,7 +1048,7 @@ function startApp(){
     document.getElementById('readonly-banner').style.display='none'; // hide banner for visual mode — they know it's view only
     // Hide all nav tabs except Visual
     document.querySelectorAll('.nb').forEach(function(b){b.style.display='none';});
-    var tabs=['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','settings'];
+    var tabs=['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','archive','settings'];
     var visBtn=document.querySelector('.nb[onclick*="visual"]');
     if(visBtn){visBtn.style.display='';visBtn.classList.add('active');}
     // Add logout button to topbar
@@ -1064,9 +1090,9 @@ var H={'Content-Type':'application/json','apikey':SK,'Authorization':'Bearer '+S
 
 async function sbG(t,q){var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc'+(q||''),{headers:H});if(!r.ok)throw new Error(await r.text());return r.json();}
 async function sbGNoPhoto(t){
-  // load slabs without photo field to avoid huge JSON
-  var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish';
-  var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc&select='+cols,{headers:H});
+  // load slabs without photo field to avoid huge JSON; excludes archived slabs
+  var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish,archived';
+  var r=await fetch(SB+'/rest/v1/'+t+'?order=created_at.asc&select='+cols+'&archived=neq.true',{headers:H});
   if(!r.ok)throw new Error(await r.text());
   return r.json();
 }
@@ -1721,8 +1747,8 @@ async function renderVis(){
     try{
       var locEnc=encodeURIComponent(selLoc);
       // Use PostgREST or() filter + high limit to get all photos in one call
-      var r1=await fetch(SB+'/rest/v1/slabs?location=eq.'+locEnc+'&select=id,photo&limit=500',{headers:H});
-      var r2=await fetch(SB+'/rest/v1/slabs?sold_to=eq.'+locEnc+'&status=eq.sold&select=id,photo&limit=500',{headers:H});
+      var r1=await fetch(SB+'/rest/v1/slabs?location=eq.'+locEnc+'&archived=neq.true&select=id,photo&limit=500',{headers:H});
+      var r2=await fetch(SB+'/rest/v1/slabs?sold_to=eq.'+locEnc+'&status=eq.sold&archived=neq.true&select=id,photo&limit=500',{headers:H});
       var d1=r1.ok?await r1.json():[];
       var d2=r2.ok?await r2.json():[];
       var allRows=d1.concat(d2);
@@ -7280,9 +7306,101 @@ async function saveBulkLocation(){
 
 function closeM(id){document.getElementById(id).classList.add('hidden');}
 document.querySelectorAll('.mb').forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.add('hidden');});});
+// ── ARCHIVE ────────────────────────────────────────────────────────────────
+async function renderArchive(){
+  var tbody=document.getElementById('arc-body');
+  var stats=document.getElementById('arc-stats');
+  tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:24px"><span class="sp"></span> Loading...</td></tr>';
+
+  var lot=(document.getElementById('arc-lot').value||'').trim();
+  var mat=(document.getElementById('arc-mat').value||'').trim();
+  var client=(document.getElementById('arc-client').value||'').trim();
+  var from=document.getElementById('arc-from').value;
+  var to=document.getElementById('arc-to').value;
+
+  var q='&archived=eq.true';
+  if(lot)q+='&lot=ilike.*'+encodeURIComponent(lot)+'*';
+  if(mat)q+='&material=ilike.*'+encodeURIComponent(mat)+'*';
+  if(client)q+='&sold_to=ilike.*'+encodeURIComponent(client)+'*';
+  if(from)q+='&created_at=gte.'+from;
+  if(to)q+='&created_at=lte.'+to+'T23:59:59';
+
+  try{
+    var cols='id,lot,num,material,type,width,height,location,sold_to,status,created_at,price_per_sqft';
+    var r=await fetch(SB+'/rest/v1/slabs?select='+cols+q+'&order=created_at.desc&limit=500',{headers:H});
+    if(!r.ok)throw new Error(await r.text());
+    var rows=await r.json();
+
+    stats.innerHTML='<div style="font-size:12px;color:var(--t2);margin-bottom:4px">'+rows.length+' archived slab'+(rows.length!==1?'s':'')+' found</div>';
+
+    if(!rows.length){
+      tbody.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--t2);padding:24px">No archived slabs match this search.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML=rows.map(function(s){
+      var sf=(s.width&&s.height)?+((s.width*s.height)/144).toFixed(1):0;
+      var val=sf&&s.price_per_sqft?'$'+(sf*s.price_per_sqft).toFixed(2):'—';
+      var dt=s.created_at?new Date(s.created_at).toLocaleDateString('en-US'):'—';
+      return '<tr>'+
+        '<td style="font-weight:600">#'+s.num+'</td>'+
+        '<td>'+s.lot+'</td>'+
+        '<td>'+s.material+(s.type?' · <span style="color:var(--t2)">'+s.type+'</span>':'')+'</td>'+
+        '<td>'+(sf?sf+' sqft':'—')+'</td>'+
+        '<td>'+(s.location||'—')+'</td>'+
+        '<td>'+(s.sold_to||'—')+'</td>'+
+        '<td>'+dt+'</td>'+
+        '<td>'+val+'</td>'+
+        '<td><button class="btn" onclick="unarchiveSlab(\''+s.id+'\')" style="font-size:11px;padding:3px 8px;border-color:#2a6049;color:#2a6049" title="Restore to main inventory">↩ Restore</button></td>'+
+      '</tr>';
+    }).join('');
+  }catch(e){
+    tbody.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--w);padding:24px">Error: '+e.message+'</td></tr>';
+  }
+}
+
+function clearArchiveFilters(){
+  ['arc-lot','arc-mat','arc-client','arc-from','arc-to'].forEach(function(id){document.getElementById(id).value='';});
+  renderArchive();
+}
+
+async function unarchiveSlab(id){
+  if(!confirm('Restore this slab to the main inventory?'))return;
+  try{
+    sync('spin','Restoring...');
+    var r=await fetch(SB+'/rest/v1/slabs?id=eq.'+id,{method:'PATCH',headers:H,body:JSON.stringify({archived:false})});
+    if(!r.ok)throw new Error(await r.text());
+    sync('ok','Restored');
+    // reload main slabs + archive view
+    var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish,archived';
+    var r2=await fetch(SB+'/rest/v1/slabs?order=created_at.asc&select='+cols+'&archived=neq.true',{headers:H});
+    slabs=r2.ok?await r2.json():slabs;
+    renderTable();renderStats();
+    renderArchive();
+  }catch(e){sync('err','Error: '+e.message);}
+}
+
+async function archiveSoldSlabs(){
+  var soldCount=slabs.filter(function(s){return s.status==='sold';}).length;
+  if(!soldCount){alert('No sold slabs to archive.');return;}
+  if(!confirm('Archive '+soldCount+' sold slab'+(soldCount!==1?'s':'')+' now?\n\nThey will be hidden from the main system but can be found in the Archive tab.'))return;
+  try{
+    sync('spin','Archiving...');
+    var r=await fetch(SB+'/rest/v1/slabs?status=eq.sold&archived=neq.true',{method:'PATCH',headers:H,body:JSON.stringify({archived:true})});
+    if(!r.ok)throw new Error(await r.text());
+    sync('ok',soldCount+' slabs archived');
+    // reload
+    var cols='id,lot,num,material,type,width,height,location,price_per_sqft,cost_per_sqft,status,sold_to,obs,container_id,created_at,thickness,finish,archived';
+    var r2=await fetch(SB+'/rest/v1/slabs?order=created_at.asc&select='+cols+'&archived=neq.true',{headers:H});
+    slabs=r2.ok?await r2.json():slabs;
+    renderTable();renderStats();rebuildSels();
+    alert('Done! '+soldCount+' sold slabs were archived.\nTo view or restore them, go to the 🗄 Archive tab.');
+  }catch(e){sync('err','Error: '+e.message);}
+}
+
 function showPage(p){
-  ['inventory','visual','invoices','report','clients','containers','financeiro','proforma','transfer','alerts','bills','settings'].forEach(function(pg){document.getElementById('page-'+pg).classList.toggle('hidden',pg!==p);});
-  document.querySelectorAll('.nb').forEach(function(b,i){b.classList.toggle('active',['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','settings'][i]===p);});
+  ['inventory','visual','invoices','report','clients','containers','financeiro','proforma','transfer','alerts','bills','archive','settings'].forEach(function(pg){document.getElementById('page-'+pg).classList.toggle('hidden',pg!==p);});
+  document.querySelectorAll('.nb').forEach(function(b,i){b.classList.toggle('active',['inventory','visual','invoices','report','clients','containers','financeiro','transfer','alerts','bills','archive','settings'][i]===p);});
   if(p==='visual'){renderConsignmentSummary();renderVis().catch(function(e){console.error(e)});}
   if(p==='invoices')renderInvoices();
   if(p==='report')renderReport();
@@ -7293,6 +7411,7 @@ function showPage(p){
   if(p==='transfer'){initTransferPage();}
   if(p==='alerts')renderAlerts();
   if(p==='bills')renderBills();
+  if(p==='archive')renderArchive();
   if(p==='settings')loadSettingsForm();
 }
 
