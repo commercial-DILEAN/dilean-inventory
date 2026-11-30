@@ -1507,6 +1507,7 @@ function calcStats(){
     co=slabs.filter(function(s){return s.status==='consigned';}).length,
     coVal=slabs.filter(function(s){return s.status==='consigned';}).reduce(function(a,s){return a+sv(s);},0),
     iv=slabs.filter(function(s){return s.status==='available';}).reduce(function(a,s){return a+sv(s);},0),
+    ivAll=slabs.reduce(function(a,s){return a+sv(s);},0),
     svv=slabs.filter(function(s){return s.status==='sold';}).reduce(function(a,s){return a+sv(s);},0),
     ar=invoices.filter(function(i){return i.status!=='paid';}).reduce(function(a,i){return a+(i.total-i.paid);},0),
     billed=invoices.reduce(function(a,i){return a+i.total;},0),
@@ -1514,7 +1515,7 @@ function calcStats(){
     // Profit calculation
     totalCost=slabs.filter(function(s){return s.cost_per_sqft&&s.status==='sold';}).reduce(function(a,s){return a+(sqft(s)*(s.cost_per_sqft||0));},0),
     profit=svv-totalCost;
-  return{total:t,avail:av,sold:so,cons:co,consVal:coVal,inv:iv,soldV:svv,ar:ar,billed:billed,received:received,cost:totalCost,profit:profit};
+  return{total:t,avail:av,sold:so,cons:co,consVal:coVal,inv:iv,invAll:ivAll,soldV:svv,ar:ar,billed:billed,received:received,cost:totalCost,profit:profit};
 }
 function applyReadonlyToRendered(){
   if(!READONLY)return;
@@ -1528,7 +1529,7 @@ function renderStats(){
     '<div class="sc"><div class="sl">Available</div><div class="sv g">'+s.avail+'</div></div>'+
     '<div class="sc" style="border:.5px solid #85b7eb"><div class="sl" style="color:#185fa5">Consigned</div><div class="sv" style="color:#185fa5">'+s.cons+'</div><div style="font-size:10px;color:#185fa5;margin-top:2px">'+fmtI(s.consVal)+'</div></div>'+
     '<div class="sc"><div class="sl">Sold</div><div class="sv am">'+s.sold+'</div></div>'+
-    '<div class="sc"><div class="sl">Available (value)</div><div class="sv g">'+fmtI(s.inv)+'</div></div>'+
+    '<div class="sc"><div class="sl">Available (value)</div><div class="sv g">'+fmtI(s.inv)+'</div><div style="font-size:10px;color:#999;margin-top:3px">Total histórico: '+fmtI(s.invAll)+'</div></div>'+
     '<div class="sc" style="border:.5px solid #85b7eb"><div class="sl">Total billed (all)</div><div class="sv bl">'+fmtI(s.billed)+'</div></div>'+
     '<div class="sc" style="border:.5px solid #97c459"><div class="sl">Total received</div><div class="sv g">'+fmtI(s.received)+'</div></div>'+
     '<div class="sc" style="border:.5px solid #f09595"><div class="sl">Receivable (outstanding)</div><div class="sv r">'+fmtI(s.ar)+'</div></div>'+
