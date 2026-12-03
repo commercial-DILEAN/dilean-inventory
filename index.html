@@ -801,7 +801,7 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
       <div class="fi"><label>Date</label><input id="idat" type="date"></div>
       <div class="fi"><label>Due date</label><input id="idue" type="date"></div>
       <div class="fi"><label>Customer ID</label><input id="icid"></div>
-      <div class="fi"><label>Payment terms</label><select id="ipt"><option value="installments">3 installments</option><option value="due30">Net 30</option><option value="due15">Net 15</option><option value="immediate">Upfront</option><option value="custom">Custom</option></select></div>
+      <div class="fi"><label>Payment terms</label><select id="ipt"><option value="cash">Cash / À vista</option><option value="installments">3 installments</option><option value="due30">Net 30</option><option value="due15">Net 15</option><option value="immediate">Upfront</option><option value="custom">Custom</option></select></div>
     </div>
     <div class="fi" style="margin-top:8px"><label>Payment terms (free text)</label><input id="iptx" placeholder="e.g.: 1st installment: April 3 · 2nd: May 3..."></div>
 
@@ -2283,7 +2283,7 @@ function buildInvHTML(inv){
   return'<div class="id"><div class="idh"><div><div class="icn">'+(inv.co_name||cfg.name)+'</div><div class="ica">'+(inv.co_addr||cfg.addr)+(inv.co_phone?'<br>Tel/Zelle: '+inv.co_phone:'')+(inv.co_email?'<br>'+inv.co_email:'')+'</div></div>'+
     '<div class="idt"><div class="wi">INVOICE</div><div class="in">INVOICE # '+inv.num+'</div>'+(inv.cust_id?'<div class="in">CUSTOMER ID: '+inv.cust_id+'</div>':'')+'<div class="in">DATE: '+inv.date+'</div></div></div>'+
     '<div class="ibr"><div class="ibb"><div class="ibbt">Bill To</div><div class="ibbn">'+inv.client+'</div>'+(inv.client_addr?'<div class="ibba">'+inv.client_addr+'</div>':'')+
-    '</div><div class="ibb"><div class="ibbt">Terms</div><strong>'+({installments:'Payment Schedule',due30:'Net 30',due15:'Net 15',immediate:'Due on Receipt',custom:'See below'}[inv.pay_type]||'—')+'</strong>'+ps+'</div></div>'+
+    '</div><div class="ibb"><div class="ibbt">Terms</div><strong>'+({cash:'Cash / Paid in Full',installments:'Payment Schedule',due30:'Net 30',due15:'Net 15',immediate:'Due on Receipt',custom:'See below'}[inv.pay_type]||'—')+'</strong>'+ps+'</div></div>'+
     '<table class="iit"><thead><tr><th>Description</th><th style="text-align:center">Qty</th><th style="text-align:right">Sqft</th><th style="text-align:right">Amount</th></tr></thead><tbody>'+rows+'</tbody></table>'+
     '<div class="itl"><div class="itb"><div class="itr"><span>Subtotal</span><span>'+fmt(inv.total)+'</span></div><div class="itr"><span>Tax</span><span>—</span></div><div class="itr fin"><span>TOTAL</span><span>'+fmt(inv.total)+'</span></div></div></div>'+
     '<div class="ib"><div class="ibt">Payment Information</div><div class="ibg">'+
