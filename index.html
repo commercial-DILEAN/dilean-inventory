@@ -7494,7 +7494,7 @@ function openExpModal(id){
   populateExpCatSelects();
   populateExpContSelects();
   if(e){document.getElementById('exp-cat').value=e.category;document.getElementById('exp-cont').value=e.container_id||'';}
-  openM('exp-modal');
+  document.getElementById('exp-modal').classList.remove('hidden');
 }
 
 async function saveExpense(){
@@ -7610,7 +7610,7 @@ function openExpCatModal(){
     return'<span style="background:var(--b2);border:1px solid var(--br1);border-radius:10px;padding:2px 10px;font-size:11px">'+c+'</span>';
   }).join('');
   renderCustomCatsList();
-  openM('exp-cat-modal');
+  document.getElementById('exp-cat-modal').classList.remove('hidden');
 }
 
 function renderCustomCatsList(){
