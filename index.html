@@ -592,58 +592,54 @@ body.readonly .mo select { pointer-events:none !important; opacity:0.7; }
     </div>
 
     <!-- MODAL EXPENSE -->
-    <div class="modal hidden" id="exp-modal">
-      <div class="mc" style="max-width:520px">
-        <div class="mh"><span id="exp-modal-title">New Expense</span><button class="mc2" onclick="closeM('exp-modal')">✕</button></div>
-        <div class="mb">
-          <div class="fg">
-            <div class="fi"><label>Date *</label><input type="date" id="exp-date"></div>
-            <div class="fi"><label>Category *</label>
-              <select id="exp-cat">
-                <option value="">Select category...</option>
-              </select>
-            </div>
-            <div class="fi"><label>Description</label><input type="text" id="exp-desc" placeholder="Brief description"></div>
-            <div class="fi"><label>Amount (USD) *</label><input type="number" id="exp-amt" step="0.01" min="0" placeholder="0.00"></div>
-            <div class="fi"><label>Payment Method</label>
-              <select id="exp-pay">
-                <option value="wire">Wire Transfer</option>
-                <option value="zelle">Zelle</option>
-                <option value="check">Check</option>
-                <option value="card">Credit/Debit Card</option>
-                <option value="cash">Cash</option>
-                <option value="ach">ACH</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div class="fi"><label>Container (optional)</label>
-              <select id="exp-cont">
-                <option value="">— not linked —</option>
-              </select>
-            </div>
-            <div class="fi"><label>Notes</label><textarea id="exp-notes" rows="2" placeholder="Additional notes for accounting..." style="resize:vertical"></textarea></div>
+    <div id="exp-modal" class="mb hidden">
+      <div class="mo" style="width:min(520px,96vw)">
+        <h3 id="exp-modal-title">New Expense</h3>
+        <div class="fg">
+          <div class="fi"><label>Date *</label><input type="date" id="exp-date"></div>
+          <div class="fi"><label>Category *</label>
+            <select id="exp-cat">
+              <option value="">Select category...</option>
+            </select>
           </div>
+          <div class="fi"><label>Description</label><input type="text" id="exp-desc" placeholder="Brief description"></div>
+          <div class="fi"><label>Amount (USD) *</label><input type="number" id="exp-amt" step="0.01" min="0" placeholder="0.00"></div>
+          <div class="fi"><label>Payment Method</label>
+            <select id="exp-pay">
+              <option value="wire">Wire Transfer</option>
+              <option value="zelle">Zelle</option>
+              <option value="check">Check</option>
+              <option value="card">Credit/Debit Card</option>
+              <option value="cash">Cash</option>
+              <option value="ach">ACH</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="fi"><label>Container (optional)</label>
+            <select id="exp-cont">
+              <option value="">— not linked —</option>
+            </select>
+          </div>
+          <div class="fi"><label>Notes</label><textarea id="exp-notes" rows="2" placeholder="Additional notes for accounting..." style="resize:vertical"></textarea></div>
         </div>
-        <div class="mf"><button class="btn" onclick="closeM('exp-modal')">Cancel</button><button class="btn p" onclick="saveExpense()">Save</button></div>
+        <div class="ma"><button class="btn" onclick="closeM('exp-modal')">Cancel</button><button class="btn p" onclick="saveExpense()">Save</button></div>
       </div>
     </div>
 
     <!-- MODAL CATEGORIES -->
-    <div class="modal hidden" id="exp-cat-modal">
-      <div class="mc" style="max-width:440px">
-        <div class="mh"><span>Expense Categories</span><button class="mc2" onclick="closeM('exp-cat-modal')">✕</button></div>
-        <div class="mb">
-          <div style="font-size:12px;color:var(--t2);margin-bottom:12px">Default categories are fixed. You can add custom categories below.</div>
-          <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Default</div>
-          <div id="exp-default-cats" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
-          <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Custom</div>
-          <div id="exp-custom-cats-list" style="margin-bottom:12px"></div>
-          <div style="display:flex;gap:8px">
-            <input type="text" id="exp-new-cat" placeholder="New category name..." style="flex:1;padding:7px 10px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
-            <button class="btn p" onclick="addExpCat()">+ Add</button>
-          </div>
+    <div id="exp-cat-modal" class="mb hidden">
+      <div class="mo" style="width:min(440px,96vw)">
+        <h3>Expense Categories</h3>
+        <div style="font-size:12px;color:var(--t2);margin-bottom:12px">Default categories are fixed. You can add custom categories below.</div>
+        <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Default</div>
+        <div id="exp-default-cats" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
+        <div style="font-size:11px;font-weight:600;color:var(--t2);margin-bottom:6px;text-transform:uppercase">Custom</div>
+        <div id="exp-custom-cats-list" style="margin-bottom:12px"></div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="exp-new-cat" placeholder="New category name..." style="flex:1;padding:7px 10px;border:.5px solid var(--br1);border-radius:var(--r);font-size:12px;background:var(--b1);color:var(--t1)">
+          <button class="btn p" onclick="addExpCat()">+ Add</button>
         </div>
-        <div class="mf"><button class="btn p" onclick="closeM('exp-cat-modal')">Done</button></div>
+        <div class="ma"><button class="btn p" onclick="closeM('exp-cat-modal')">Done</button></div>
       </div>
     </div>
 
